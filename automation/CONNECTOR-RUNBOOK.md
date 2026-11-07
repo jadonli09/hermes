@@ -1,8 +1,16 @@
 # Hermes connector run protocol
 
-One parent-owned schedule: Sunday–Thursday at 21:00 America/Los_Angeles.
-Resume this local Mac task. Do not create a LaunchAgent, second schedule, Mail
-account, credentials, or a second sender. Mac/executor must be awake and online.
+One parent-owned schedule: Sunday–Thursday at 21:03 America/Los_Angeles, run by
+the LaunchAgent com.hermes.nightly-agent (automation/com.hermes.nightly-agent.plist,
+installed in ~/Library/LaunchAgents; parent-approved November 7, 2026). It runs
+automation/scheduled-agent.sh, which starts ONE headless Claude Code turn
+(`claude -p`, permission mode dontAsk, only the ai.jadonli09 Gmail tools allowed)
+that follows the per-turn instructions below. No open Claude terminal is needed.
+Logs: .hermes/agent-runs/ (history.log has one line per run); a macOS
+notification shows each run's HERMES-RESULT line. Do not create a second
+schedule (no session cron alongside it), Mail account, credentials, or a second
+sender. Mac must be logged in, awake (or woken) and online; launchd runs a missed
+21:03 once on wake. Uninstall: launchctl bootout gui/$(id -u)/com.hermes.nightly-agent.
 Missing connectivity/tools means report failure, not a guarantee of catch-up.
 The wrapper accepts catch-up only until 06:00 Pacific the following morning.
 
@@ -13,16 +21,29 @@ set enabled=true, deliveryMode="connector", deliveryEnabled=false, coverageMode=
 recipient=fromAddress="ai.jadonli09@gmail.com". Keep file mode 0600.
 Live configuration was enabled on October 13, 2026 at the parent's explicit request;
 no run was started. Schedule creation belongs to the parent. The legacy nightly CLI
-refuses execution in connector mode. No scheduled shell process should run it.
+refuses execution in connector mode. No scheduled shell process may run it directly;
+the LaunchAgent only launches a Claude agent turn.
 
 ## Self-contained instructions for each scheduled agent turn
 
-Work in /Users/jadonli/Downloads/Hermes with /usr/local/bin/node. First discover
-Gmail get_profile, send_email, read_email, read_attachment, and search_emails tools.
-Call get_profile on link_6ac224b8c2208191b3e218955d418956 and require returned email
-ai.jadonli09@gmail.com. If tools/access are absent, reconnection is requested, or
-identity differs, STOP before paid work and report the problem. Do not retrieve
-credentials or use another account. Record UTC time of that successful read.
+Work in /Users/jadonli/Projects/Hermes with /usr/local/bin/node. First load the
+claude.ai Gmail connector tools (updated November 7, 2026; the older get_profile,
+send_email, read_email, read_attachment and link-scoped tools no longer exist).
+Several Gmail connectors may be attached. Use ONLY the one whose server
+instructions/tool descriptions say "Account address: ai.jadonli09@gmail.com"
+(on November 7, 2026 that was mcp__claude_ai_Gmail_e22fb171__*; the plain
+mcp__claude_ai_Gmail__* connector is jadonli2020@gmail.com and must never be used).
+Load its search_threads, get_message and send_message tools.
+
+Identity preflight (replaces get_profile): call search_threads with query
+"in:sent", pageSize 1, view THREAD_VIEW_METADATA_ONLY. Require that the returned
+viewUrl's authuser= value AND the newest SENT-labelled message's sender are both
+exactly ai.jadonli09@gmail.com. If tools/access are absent, reconnection is
+requested, there is no sent message, or either identity differs, STOP before paid
+work and report the problem. Do not retrieve credentials or use another account.
+Record UTC time of that successful read. The CLI's --link-id value is a fixed
+legacy token (LINK in connector-delivery.js); pass it unchanged, it no longer
+names a connector argument.
 
 Run (substitute the real read completion timestamp):
 
@@ -51,8 +72,9 @@ Check current Pacific slot/cutoff again immediately before sending.
 Read every manifest file as bytes inside the tool orchestration, verify size and
 raw-byte SHA-256 against the manifest, and base64url-encode without logging the
 payload or printing it to conversation. Ensure tool output isn't truncated.
-Send exactly one Gmail multipart/mixed message using the manifest's linkId,
-from, to, subject. Include manifest.requiredBodyText verbatim when nonempty and
+Send exactly one message with send_message: to=[manifest.to], subject=manifest.subject,
+plain-text body, and attachments=[{content: base64, filename, mimeType:"image/png"}]
+in manifest order (send_message has no from/link field; the preflight identity is the sender). Include manifest.requiredBodyText verbatim when nonempty and
 say how many clubs Instagram blocked (coverage.blocked of coverage.requested) without claiming specific events are missing. requiredBodyText is empty on healthy nights; do not add a coverage warning then. Text body identifies
 targetDate, with all image/png attachments
 in manifest order and exact filenames. Do not add other recipients or files.
@@ -62,8 +84,10 @@ On a successful Gmail result containing message ID, IMMEDIATELY persist it:
 
     /usr/local/bin/node automation/connector-delivery.js acknowledge --job <JOB> --claim <TOKEN> --message-id <GMAIL-ID>
 
-Then read that exact Gmail message and its attachments, using read_attachment
-when the body has an attachment ID. Validate the received body contains manifest.requiredBodyText when required.
+Then read that exact Gmail message with get_message: PLAIN_TEXT for body, sender,
+recipients, subject and labelIds; RAW for the MIME source. Save the RAW source to a
+0600 file under .hermes/nightly/<night>/, decode its attachment parts locally with
+node, and hash those decoded bytes (there is no separate attachment-download tool). Validate the received body contains manifest.requiredBodyText when required.
 Validate From/To, exact subject (including
 job and target date), SENT and INBOX labels, attachment count/order, filename,
 image/png MIME type, byte size, and SHA-256 of downloaded raw bytes. Construct
