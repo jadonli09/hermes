@@ -41,7 +41,36 @@ export function timeRank(time) {
  * the sheet gave them.
  */
 export function sortEvents(events) {
-  return [...events].sort((a, b) => timeRank(a.event_time) - timeRank(b.event_time));
+  // Labels that share a rank but read differently ("TBD" and "During READ")
+  // stay in contiguous runs, in the order each first appears, so a label
+  // never gets split around another one
+  const firstSeen = new Map();
+  events.forEach((e, i) => {
+    const key = timeKey(e.event_time);
+    if (!firstSeen.has(key)) firstSeen.set(key, i);
+  });
+  return [...events].sort((a, b) =>
+    timeRank(a.event_time) - timeRank(b.event_time) ||
+    firstSeen.get(timeKey(a.event_time)) - firstSeen.get(timeKey(b.event_time)));
+}
+
+const UNTIMED = 'Time not specified';
+
+/**
+ * The identity of a time label for grouping. Named periods and clock times are
+ * keyed by when they happen, so "lunch"/"Lunch" and "12:30pm"/"12:30 PM" are
+ * one group; any other label is keyed case-insensitively.
+ */
+function timeKey(time) {
+  const label = String(time || '').trim() || UNTIMED;
+  const rank = timeRank(label);
+  return rank < 8 ? `rank:${rank}` : `label:${label.toLowerCase().replace(/\s+/g, ' ')}`;
+}
+
+/** The header to print: a named period's standard spelling, else the label as written. */
+function displayLabel(time) {
+  const label = String(time || '').trim() || UNTIMED;
+  return NAMED_ORDER.find(n => n.toLowerCase() === label.toLowerCase()) || label;
 }
 
 /**
@@ -89,20 +118,22 @@ export function scaleFor(count) {
 }
 
 /**
- * Groups a page's events into consecutive runs sharing a time label, preserving
- * order. A run continued from the previous page repeats its header, which is
- * what the caller wants for a split group.
+ * Groups a page's events into consecutive runs sharing a time, preserving
+ * order. Labels that differ only in case or clock-time spelling share a run.
+ * A run continued from the previous page repeats its header, which is what the
+ * caller wants for a split group.
  * @returns {Array<{time: string, events: Array}>}
  */
 export function groupByTime(events) {
   const groups = [];
+  let lastKey = null;
   for (const event of events) {
-    const label = String(event.event_time || '').trim() || 'Time not specified';
-    const last = groups[groups.length - 1];
-    if (last && last.time === label) {
-      last.events.push(event);
+    const key = timeKey(event.event_time);
+    if (groups.length && key === lastKey) {
+      groups[groups.length - 1].events.push(event);
     } else {
-      groups.push({ time: label, events: [event] });
+      groups.push({ time: displayLabel(event.event_time), events: [event] });
+      lastKey = key;
     }
   }
   return groups;

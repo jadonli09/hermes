@@ -116,6 +116,33 @@ describe('groupByTime', () => {
   it('labels untimed events rather than showing a blank header', () => {
     expect(groupByTime([ev({ event_time: '' })])[0].time).toBe('Time not specified');
   });
+
+  // Nov 10, 2026 edition: one extraction said "lunch" and the card showed
+  // three LUNCH headers (4, 1, 1)
+  it('keeps differently cased named periods under one header with the standard spelling', () => {
+    const times = ['Lunch', 'Lunch', 'Lunch', 'Lunch', 'lunch', 'Lunch'];
+    const groups = groupByTime(sortEvents(times.map(t => ev({ event_time: t }))));
+    expect(groups.map(g => [g.time, g.events.length])).toEqual([['Lunch', 6]]);
+    expect(groupByTime([ev({ event_time: ' after school ' })])[0].time).toBe('After School');
+  });
+
+  it('treats differently written forms of one clock time as one group', () => {
+    const groups = groupByTime(sortEvents([
+      ev({ event_time: '12:30 PM' }), ev({ event_time: '3:30 PM' }), ev({ event_time: '12:30pm' })
+    ]));
+    expect(groups.map(g => [g.time, g.events.length])).toEqual([['12:30 PM', 2], ['3:30 PM', 1]]);
+  });
+
+  it('keeps an unrecognised label together regardless of case', () => {
+    const groups = groupByTime(sortEvents([
+      ev({ club_name: 'a', event_time: 'TBD' }),
+      ev({ club_name: 'b', event_time: 'During READ' }),
+      ev({ club_name: 'c', event_time: 'tbd' })
+    ]));
+    expect(groups.map(g => [g.time, g.events.map(e => e.club_name)])).toEqual([
+      ['TBD', ['a', 'c']], ['During READ', ['b']]
+    ]);
+  });
 });
 
 describe('isPublishable', () => {

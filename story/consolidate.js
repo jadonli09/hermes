@@ -15,6 +15,12 @@ export function samePresentationEvent(a,b) {
   if (!norm(a.location) || !norm(b.location)) return false;
   const types = [norm(a.event_type),norm(b.event_type)].filter(x=>x && x !== 'event' && x !== 'other');
   if (new Set(types).size > 1) return false;
+  // One club, one day, one room, one source-stated time and one specific type
+  // is a single gathering, however differently the captions describe it.
+  // Both times must be stated: an unknown time is not evidence, and the Lunch
+  // display default is applied only after consolidation.
+  if (norm(a.event_time) && norm(a.event_time) === norm(b.event_time) &&
+      types.length === 2) return true;
   // Exact-row reviewed links can reconcile differently worded captions.
   // Date, club, explicit room, compatible source times and types still gate it.
   if (a.reviewed_correction && b.reviewed_correction && a.reviewed_event_group &&

@@ -96,7 +96,9 @@ test('October 20 VSA captions reconcile using exact reviewed evidence and explic
  expect(events.find(e=>e.club_name==='msj.mun').event_time).toBe('23:59');expect(JSON.stringify(oct20)).toBe(input);
 });
 test.each(['event_date','event_time','location','description'])('VSA review does not generalize to changed %s',field=>{
- const rows=oct20.filter(e=>e.club_name==='msj.vsa').map(e=>({...e,[field]:'Changed'}));
+ // Distinct changed times: one shared stated time, room and type would merge
+ // the rows on its own, which is not what this test is about
+ const rows=oct20.filter(e=>e.club_name==='msj.vsa').map((e,i)=>({...e,[field]:field==='event_time'?`Changed ${i}`:'Changed'}));
  expect(prepareEvents(rows).filter(e=>e.reviewed_event_group)).toHaveLength(0);
  expect(prepareEvents(rows)).toHaveLength(2);
 });
@@ -112,4 +114,26 @@ test('a spreadsheet time serial is not treated as a real time when merging dupli
  const again={...first,event_time:'0.5208333333',description:"MSJ Leo Club's Niles Halloween Carnival on Saturday, October 24th.",post_url:'https://www.instagram.com/msjleoclub/p/DeqSaonxO81/'};
  const out=prepareEvents([first,again],[]);
  expect(out).toHaveLength(1);expect(out[0].event_time).toBe('12:30 PM');
+});
+
+// Nov 10, 2026: two universal.performers posts described one lunch workshop in
+// different words and the card showed it twice
+const lights={club_name:'universal.performers',event_date:'11/10/2026',event_time:'Lunch',event_type:'Workshop',location:'C120',confidence:'0.9',post_url:'https://www.instagram.com/p/DffV4k2i5ml/',description:"Join the club at lunch in C120 on 11/10 to learn how the lights are operated during performances in this 'Light Playground' workshop."};
+const lightsAgain={...lights,confidence:'0.8',post_url:'https://www.instagram.com/p/Dfi_XaWiDwt/',description:'A light workshop is being held during lunch on Tuesday in room C120.'};
+test('differently worded posts with the same stated time, room and specific type merge',()=>{
+ const events=prepareEvents([lights,lightsAgain],[]);
+ expect(events).toHaveLength(1);expect(events[0].source_urls).toEqual([lights.post_url,lightsAgain.post_url]);
+ expect(events[0].description).toBe(lights.description);expect(events[0].display_time_fallback).toBeUndefined();
+});
+test('stated times match regardless of case',()=>expect(samePresentationEvent(lights,{...lightsAgain,event_time:'lunch'})).toBe(true));
+test.each([
+ ['one time missing',{event_time:''}],['different time',{event_time:'After School'}],['different room',{location:'C121'}],
+ ['generic type Event',{event_type:'Event'}],['generic type Other',{event_type:'Other'}],['type missing',{event_type:''}],
+ ['different specific type',{event_type:'Fundraiser'}],['different club',{club_name:'other.club'}],['different date',{event_date:'11/11/2026'}]
+])('differently worded posts stay separate with %s',(_,over)=>{
+ expect(samePresentationEvent(lights,{...lightsAgain,...over})).toBe(false);
+ expect(prepareEvents([lights,{...lightsAgain,...over}],[])).toHaveLength(2);
+});
+test('generic types on both sides still need matching wording',()=>{
+ expect(samePresentationEvent({...lights,event_type:'Event'},{...lightsAgain,event_type:'Event'})).toBe(false);
 });
