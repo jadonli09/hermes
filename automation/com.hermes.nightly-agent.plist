@@ -1,13 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- Installed copy: ~/Library/LaunchAgents/com.hermes.nightly-agent.plist
+<!-- TEMPLATE. Install with automation/install-launchagent.sh, which replaces
+     __HERMES_ROOT__ with this checkout's path and loads the result as
+     ~/Library/LaunchAgents/com.hermes.nightly-agent.plist.
      Runs automation/scheduled-agent.sh Sunday–Thursday at 21:03 local (Pacific).
      If the Mac is asleep at 21:03, launchd runs it once on wake; the delivery
      window still closes at 06:00 Pacific (the runbook reports outside-window). -->
 <plist version="1.0"><dict>
 <key>Label</key><string>com.hermes.nightly-agent</string>
-<key>ProgramArguments</key><array><string>/bin/zsh</string><string>/Users/jadonli/Projects/Hermes/automation/scheduled-agent.sh</string></array>
-<key>WorkingDirectory</key><string>/Users/jadonli/Projects/Hermes</string>
+<key>ProgramArguments</key><array><string>/bin/zsh</string><string>__HERMES_ROOT__/automation/scheduled-agent.sh</string></array>
+<key>WorkingDirectory</key><string>__HERMES_ROOT__</string>
 <key>StartCalendarInterval</key><array>
 <dict><key>Weekday</key><integer>0</integer><key>Hour</key><integer>21</integer><key>Minute</key><integer>3</integer></dict>
 <dict><key>Weekday</key><integer>1</integer><key>Hour</key><integer>21</integer><key>Minute</key><integer>3</integer></dict>
@@ -15,6 +17,6 @@
 <dict><key>Weekday</key><integer>3</integer><key>Hour</key><integer>21</integer><key>Minute</key><integer>3</integer></dict>
 <dict><key>Weekday</key><integer>4</integer><key>Hour</key><integer>21</integer><key>Minute</key><integer>3</integer></dict>
 </array>
-<key>StandardOutPath</key><string>/Users/jadonli/Projects/Hermes/.hermes/agent-runs/launchd.out.log</string>
-<key>StandardErrorPath</key><string>/Users/jadonli/Projects/Hermes/.hermes/agent-runs/launchd.err.log</string>
+<key>StandardOutPath</key><string>__HERMES_ROOT__/.hermes/agent-runs/launchd.out.log</string>
+<key>StandardErrorPath</key><string>__HERMES_ROOT__/.hermes/agent-runs/launchd.err.log</string>
 </dict></plist>

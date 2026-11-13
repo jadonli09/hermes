@@ -26,7 +26,8 @@ the LaunchAgent only launches a Claude agent turn.
 
 ## Self-contained instructions for each scheduled agent turn
 
-Work in /Users/jadonli/Projects/Hermes with /usr/local/bin/node. First load the
+Work in the Hermes repo root (the working directory scheduled-agent.sh starts
+you in) with /usr/local/bin/node. First load the
 claude.ai Gmail connector tools (updated November 7, 2026; the older get_profile,
 send_email, read_email, read_attachment and link-scoped tools no longer exist).
 Several Gmail connectors may be attached. Use ONLY the one whose server
@@ -69,12 +70,17 @@ of raw PNG bytes, and manifestHash. Preserve these. Claim saves sending BEFORE
 calling Gmail. A competing/repeated claim fails. Never delete a claim to retry.
 Check current Pacific slot/cutoff again immediately before sending.
 
-Read every manifest file as bytes inside the tool orchestration, verify size and
-raw-byte SHA-256 against the manifest, and base64url-encode without logging the
-payload or printing it to conversation. Ensure tool output isn't truncated.
+The claim also returns an attachments array of placeholders. Never read, encode or
+print the image bytes yourself: pass that array unchanged. The PreToolUse hook
+automation/gmail-hook.js (loaded by scheduled-agent.sh through
+automation/nightly-hook-settings.json) checks the message against the claim, swaps
+each placeholder for the verified file bytes, and allows only one send per claim.
+A denied send was not sent: fix the reason it gives and call send_message again,
+unless the reason says to reconcile, then use the recovery section. Without the
+hook loaded, stop; a placeholder must never be delivered as content.
 Send exactly one message with send_message: to=[manifest.to], subject=manifest.subject,
-plain-text body, and attachments=[{content: base64, filename, mimeType:"image/png"}]
-in manifest order (send_message has no from/link field; the preflight identity is the sender). Include manifest.requiredBodyText verbatim when nonempty and
+plain-text body containing the targetDate, and attachments=the claim's attachments
+array (send_message has no from/link field; the preflight identity is the sender). Include manifest.requiredBodyText verbatim when nonempty and
 say how many clubs Instagram blocked (coverage.blocked of coverage.requested) without claiming specific events are missing. requiredBodyText is empty on healthy nights; do not add a coverage warning then. Text body identifies
 targetDate, with all image/png attachments
 in manifest order and exact filenames. Do not add other recipients or files.
@@ -84,21 +90,18 @@ On a successful Gmail result containing message ID, IMMEDIATELY persist it:
 
     /usr/local/bin/node automation/connector-delivery.js acknowledge --job <JOB> --claim <TOKEN> --message-id <GMAIL-ID>
 
-Then read that exact Gmail message with get_message: PLAIN_TEXT for body, sender,
-recipients, subject and labelIds; RAW for the MIME source. Save the RAW source to a
-0600 file under .hermes/nightly/<night>/, decode its attachment parts locally with
-node, and hash those decoded bytes (there is no separate attachment-download tool). Validate the received body contains manifest.requiredBodyText when required.
-Validate From/To, exact subject (including
-job and target date), SENT and INBOX labels, attachment count/order, filename,
-image/png MIME type, byte size, and SHA-256 of downloaded raw bytes. Construct
-private evidence JSON (0600) without attachment data:
+Then call get_message on that exact ID twice: messageFormat PLAIN_TEXT, then RAW.
+The PostToolUse hook saves both Gmail results as 0600 files under
+.hermes/nightly/<night>/ and replaces the RAW reply with a short stub, so the
+stub is expected. Then run:
 
-    {"messageId":"...","from":"ai.jadonli09@gmail.com","to":"ai.jadonli09@gmail.com","subject":"...","labels":["SENT","INBOX"],"bodyText":"<actual decoded received body>","attachments":[{"filename":"...","mimeType":"image/png","size":134073,"sha256":"..."}]}
+    /usr/local/bin/node automation/connector-delivery.js verify-received --job <JOB> --claim <TOKEN>
 
-Pass independently observed metadata/hashes, never simply copy the expected
-manifest fields without checking the received message and bytes.
-
-    /usr/local/bin/node automation/connector-delivery.js verify --job <JOB> --claim <TOKEN> --evidence <ABSOLUTE-JSON-PATH>
+It builds the evidence from those saved results, decoding and hashing the received
+attachments itself, and checks sender, sole recipient, exact subject, SENT and INBOX
+labels, required warning text, and attachment order, filename, MIME type, size and
+SHA-256. Do not hand-build evidence. If INBOX is not yet set, wait and repeat both
+get_message calls before rerunning it.
 
 Report target date, page count, Gmail message ID and verified/submitted state.
 If Inbox is delayed or verification fails, keep the receipt; do not resend.
@@ -112,7 +115,8 @@ exact deterministic subject, sender and recipient for that job in Gmail. Read
 candidate metadata/attachments and validate against the saved manifest hash and
 fresh file manifest. If exactly one full match exists, acknowledge that message
 ID with the saved token and verify normally. If absent, multiple, or uncertain,
-STOP and report; absence in search is not proof nothing was sent. Do not resend,
+STOP and report; absence in search is not proof nothing was sent. The hooks only
+capture a message after its acknowledge, so re-read it with get_message then. Do not resend,
 clear state, start another actor, or substitute today's image for an old slot.
 A job with an existing receipt uses that exact message ID, never another send.
 Acknowledgement may happen after cutoff to record an already completed send.

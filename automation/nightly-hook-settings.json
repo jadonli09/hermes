@@ -1,0 +1,10 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      { "matcher": "__GMAIL__send_message", "hooks": [{ "type": "command", "command": "/usr/local/bin/node __HERMES_ROOT__/automation/gmail-hook.js" }] }
+    ],
+    "PostToolUse": [
+      { "matcher": "__GMAIL__get_message", "hooks": [{ "type": "command", "command": "/usr/local/bin/node __HERMES_ROOT__/automation/gmail-hook.js" }] }
+    ]
+  }
+}
