@@ -91,8 +91,9 @@ export async function renderPages(htmlPages) {
  * each page is measured after it renders and re-rendered smaller if it did not
  * fit. Only the pages that need it shrink.
  *
- * @param {Array<(scale: number|null) => string>} builders - one per page, called
- *   with null for the page's natural size and a scale to shrink it
+ * @param {Array<(scale: number|null, options?: {roomy?: boolean}) => string>} builders -
+ *   one per page, called with null for the page's natural size and a scale to
+ *   shrink it; roomy asks for one more description line than the page's density
  * @returns {Promise<{images: Array<Buffer>, scales: Array<number|null>}>} scales
  *   holds null for a page that fit at its natural size
  */
@@ -104,6 +105,18 @@ export async function renderFitted(builders) {
     const scales = [];
 
     for (const build of builders) {
+      // A page with room to spare first gets one more description line, so a
+      // long caption ("...followed by a Q&A session") is shown rather than
+      // clipped at the busy-day clamp. It is kept only if it fits at the
+      // page's natural size; it never causes a page to shrink.
+      await load(build(null, { roomy: true }));
+      const roomy = await page.evaluate(measureFit);
+      if (roomy.content <= roomy.available) {
+        images.push(await page.screenshot({ type: 'png' }));
+        scales.push(null);
+        continue;
+      }
+
       let scale = null;
       for (let pass = 0; pass <= FIT_PASSES; pass++) {
         await load(build(scale));

@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { sourceHealth, blockedWarning } from './coverage.js';
+import { sourceHealth, blockedWarning, coverageLine } from './coverage.js';
 import { runNightly, slotFor, LOOKBACK_DAYS } from './nightly.js';
 import { digest, readState, writeState, lock } from './state.js';
 export const ADDRESS = 'ai.jadonli09@gmail.com';
@@ -30,7 +30,9 @@ function manifest(root, id, job) {
   const health = report ? (job.sourceHealth || sourceHealth(report)) : { healthy: true, blocked: 0, requested: 0 };
   const gaps = Object.entries(job.coverageReport?.accounts || {}).filter(([,v])=>!v.complete).map(([name,v])=>({name,status:v.status,reasons:v.reasons || []}));
   const result = { version: 1, jobId: id, targetDate: job.slot.targetDate, cutoff: job.slot.cutoff, from: ADDRESS, to: ADDRESS, linkId: LINK, subject: `Hermes ${job.slot.targetDate} [night-${id}]${health.healthy ? '' : ` — scrape blocked for ${health.blocked} of ${health.requested} clubs`}`, requiredBodyText: health.healthy ? '' : blockedWarning(health, LOOKBACK_DAYS), coverage: {...health,gaps}, files };
-  return { ...result, manifestHash: digest(result) };
+  // coverageLine sits outside the hashed manifest so adding it did not change
+  // the hash of jobs claimed before it existed.
+  return { ...result, manifestHash: digest(result), coverageLine: coverageLine(report) };
 }
 function transaction(root, id, fn) {
   const release = lock(path.join(base(root), 'nightly.lock'));
@@ -87,6 +89,7 @@ export function resolveSend(root, input, now = new Date()) {
     if (input.subject !== m.subject) throw Error('Subject mismatch');
     if (!String(input.body || '').includes(m.targetDate)) throw Error('Body must name the target date');
     if (m.requiredBodyText && !input.body.includes(m.requiredBodyText)) throw Error('Required coverage warning missing from body');
+    if (m.coverageLine && !input.body.includes(m.coverageLine)) throw Error('Coverage line missing from body: include manifest.coverageLine verbatim');
     if (input.attachments.length !== m.files.length) throw Error('Attachment count mismatch');
     const attachments = m.files.map((file, i) => {
       const given = input.attachments[i];
@@ -146,7 +149,7 @@ export function parseMimeAttachments(message) {
   return found;
 }
 // Claude Code writes oversized tool results to a file and returns this pointer.
-function readToolResult(response, toolResultsBase) {
+export function readToolResult(response, toolResultsBase) {
   if (Array.isArray(response) && response[0]?.type === 'text') return readToolResult(response[0].text, toolResultsBase);
   if (typeof response !== 'string') return response;
   const saved = response.match(/^Error: result \([\d,]+ characters\) exceeds maximum allowed tokens\. Output has been saved to (.+?\.txt)\.(?:\n|$)/);

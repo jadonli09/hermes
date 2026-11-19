@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import { consolidateEvents, dedupeSamePost } from './consolidate.js';
+import { cardDescription } from './headline.js';
 export function prepareEvents(events, reviews=JSON.parse(fs.readFileSync(new URL('./reviewed-events.json',import.meta.url),'utf8'))) {
   const reviewed=dedupeSamePost(events).map(event=>{
     const correction=reviews.find(r=>Object.entries(r.match).every(([key,value])=>event[key]===value));
@@ -17,5 +18,9 @@ export function prepareEvents(events, reviews=JSON.parse(fs.readFileSync(new URL
       reason:'User-requested Lunch display default for unspecified times (2026-10-20); not source-confirmed.'
     }};
   });
-  return displayed.sort((a,b)=>(a.presentation_order ?? 0)-(b.presentation_order ?? 0));
+  // The card line drops what the card already prints (club, date, room, time
+  // heading). It is derived after the Lunch default so a source "during lunch"
+  // only goes when the card's heading actually says Lunch.
+  return displayed.map(event => ({...event, card_description: cardDescription(event)}))
+    .sort((a,b)=>(a.presentation_order ?? 0)-(b.presentation_order ?? 0));
 }

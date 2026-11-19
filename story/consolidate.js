@@ -14,7 +14,10 @@ export function samePresentationEvent(a,b) {
   // A shared explicit room is required: unknown locations are not evidence.
   if (!norm(a.location) || !norm(b.location)) return false;
   const types = [norm(a.event_type),norm(b.event_type)].filter(x=>x && x !== 'event' && x !== 'other');
-  if (new Set(types).size > 1) return false;
+  // The extractor labels each post on its own, so two posts about one talk can
+  // come back as "Workshop" and "Club Meeting". A conflicting label still keeps
+  // events apart unless both captions name the same specific topic.
+  if (new Set(types).size > 1) return sharedTopic(a,b);
   // One club, one day, one room, one source-stated time and one specific type
   // is a single gathering, however differently the captions describe it.
   // Both times must be stated: an unknown time is not evidence, and the Lunch
@@ -30,9 +33,41 @@ export function samePresentationEvent(a,b) {
   // Only a contiguous event title, not a bag-of-words similarity score.
   // Require distinctive wording and at least two title words. Generic
   // "club meeting" and "mandatory meeting" never identify an event.
-  if (short.length < 2 || !short.some(w=>!generic.has(w))) return false;
-  const title = short.join(' '), text = long.join(' ');
-  return (` ${text} `).includes(` ${title} `);
+  if (short.length >= 2 && short.some(w=>!generic.has(w))) {
+    const title = short.join(' '), text = long.join(' ');
+    if ((` ${text} `).includes(` ${title} `)) return true;
+  }
+  return sharedTopic(a,b);
+}
+
+// Words that say nothing about WHICH event a caption describes: dates, perks,
+// hosting verbs and the club's own name recur across a club's different events.
+const filler = new Set([...generic, ...('msj mission san jose high hs club clubs students members everyone you us we our join come stop by ' +
+  'is are will be being held hosting host hosts hosted holding hold having have featuring with free food snacks treats provided ' +
+  'january february march april may june july august september october november december jan feb mar apr jun jul aug sep sept oct nov dec ' +
+  'saturday sunday today tomorrow week room period after before am pm').split(' ')]);
+// Room codes ("b23") and the event's own location say where, not what.
+const distinctive = (word, event) => !filler.has(word) && !/^\d/.test(word) && !/^[a-z]{1,2}\d+[a-z]?$/.test(word) &&
+  !words(event.location).includes(word) &&
+  !(word.length >= 4 && clubKey(event.club_name).replace(/[^a-z0-9]/g, '').includes(word));
+
+/**
+ * Whether two captions name the same specific topic: a run of at least three
+ * consecutive words, two of them distinctive, appearing in both ("psychology
+ * of first impressions"). Shared boilerplate ("free cupcakes", the club's own
+ * name, the date) never qualifies.
+ */
+export function sharedTopic(a,b) {
+  const aa = words(a.description), bb = words(b.description);
+  for (let i = 0; i < aa.length; i++) for (let j = 0; j < bb.length; j++) {
+    let n = 0, strong = 0;
+    while (i + n < aa.length && j + n < bb.length && aa[i + n] === bb[j + n]) {
+      if (distinctive(aa[i + n], a)) strong++;
+      n++;
+      if (n >= 3 && strong >= 2) return true;
+    }
+  }
+  return false;
 }
 
 export function consolidateEvents(events) {

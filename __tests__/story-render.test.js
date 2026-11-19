@@ -157,6 +157,22 @@ describe('renderFitted', () => {
     expect(scales[0]).toBeNull();
   });
 
+  it('gives a page with room to spare one more description line, at its natural size', async () => {
+    const calls = [];
+    const spy = (scale, options) => { calls.push({ scale, roomy: options?.roomy === true }); return roomy(scale, options); };
+    const { scales } = await renderFitted([spy]);
+    expect(scales[0]).toBeNull();
+    expect(calls).toEqual([{ scale: null, roomy: true }]);
+  });
+
+  it('drops the extra line before shrinking a page that does not fit with it', async () => {
+    const calls = [];
+    const spy = (scale, options) => { calls.push({ scale, roomy: options?.roomy === true }); return dense(scale, options); };
+    await renderFitted([spy]);
+    expect(calls[0]).toEqual({ scale: null, roomy: true });
+    expect(calls.slice(1).every(c => !c.roomy)).toBe(true);
+  });
+
   it('fits each page independently and returns one image per page', async () => {
     const { images, scales } = await renderFitted([roomy, dense]);
 

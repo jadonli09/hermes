@@ -116,7 +116,15 @@ describe('resolveSend', () => {
     writeState(jobFile, job);
     const claimed = claim(root, id, now);
     expect(() => resolveSend(root, sendInput(claimed), now)).toThrow(/warning/i);
-    expect(resolveSend(root, sendInput(claimed, { body: `Hermes story for 2026-10-19. ${claimed.manifest.requiredBodyText}` }), now).attachments).toHaveLength(1);
+    expect(resolveSend(root, sendInput(claimed, { body: `Hermes story for 2026-10-19. ${claimed.manifest.requiredBodyText}\n${claimed.manifest.coverageLine}` }), now).attachments).toHaveLength(1);
+  });
+  test('refuses an email without the coverage line when the job has coverage', () => {
+    const job = readState(jobFile);
+    job.coverageReport = { complete: false, accounts: { msjpaws: { status: 'blocked', complete: false, posts: 0, reasons: ['blocked'] }, msjbio: { status: 'observed-window', complete: true, posts: 2, reasons: [] }, msjgone: { status: 'missing-handle', complete: false, posts: 0, reasons: ['missing-handle'] } } };
+    writeState(jobFile, job);
+    const claimed = claim(root, id, now);
+    expect(claimed.manifest.coverageLine).toBe('Scrape: 1 of 3 clubs had new posts; 0 had none (normal on a quiet night); Instagram blocked 1 (msjpaws); handle not found, update accounts.json: msjgone.');
+    expect(() => resolveSend(root, sendInput(claimed, { body: `Hermes story for 2026-10-19. ${claimed.manifest.requiredBodyText}` }), now)).toThrow(/coverage line/i);
   });
 });
 

@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import {samePresentationEvent,consolidateEvents} from '../story/consolidate.js';
+import {samePresentationEvent, sharedTopic,consolidateEvents} from '../story/consolidate.js';
 import {prepareEvents} from '../story/prepare-events.js';
 import {groupByTime,sortEvents} from '../story/paginate.js';
 import {processPostWithClaude} from '../ai-processor.js';
@@ -136,4 +136,27 @@ test.each([
 });
 test('generic types on both sides still need matching wording',()=>{
  expect(samePresentationEvent({...lights,event_type:'Event'},{...lightsAgain,event_type:'Event'})).toBe(false);
+});
+
+// Nov 19, 2026: two msjpsychology posts announced one first-impressions talk;
+// the extractor labelled one "Workshop" and the other "Club Meeting", so the
+// card showed it twice and the page overflowed
+const impressions={club_name:'msjpsychology',event_date:'11/19/2026',event_time:'',event_type:'Workshop',location:'B23',confidence:'0.85',post_url:'https://www.instagram.com/p/Df313kIhiZu/',description:'MSJ Psych club is hosting a session on the psychology of first impressions on November 19th at B23, with free cupcakes provided.'};
+const impressionsAgain={...impressions,event_type:'Club Meeting',confidence:'0.9',post_url:'https://www.instagram.com/p/Df6FvRSBb2p/',description:'MSJ Psych club is hosting a meeting on the Psychology of First Impressions on November 19 at B23, with free cupcakes.'};
+test('posts naming the same specific topic merge even when their types disagree',()=>{
+ expect(samePresentationEvent(impressions,impressionsAgain)).toBe(true);
+ const events=prepareEvents([impressions,impressionsAgain],[]);
+ expect(events).toHaveLength(1);expect(events[0].source_urls).toHaveLength(2);
+});
+test.each([
+ ['a different topic',{description:'MSJ Psych club is hosting a session on the psychology of memory at B23, with free cupcakes.'}],
+ ['only shared perks',{description:'MSJ Psych club is hosting a bake sale at B23, with free cupcakes provided.'}],
+ ['a different room',{location:'B24'}],['a different club',{club_name:'msjbio'}],['an explicit different time',{event_time:'After School'},{event_time:'Lunch'}]
+])('a conflicting type still separates posts with %s',(_,over,first={})=>{
+ expect(samePresentationEvent({...impressions,...first},{...impressionsAgain,...over})).toBe(false);
+});
+test('the club name and date are not a shared topic',()=>{
+ const a={...impressions,description:'MSJ Psychology Club meeting on November 19th'};
+ const b={...impressionsAgain,description:'MSJ Psychology Club bake sale on November 19th'};
+ expect(sharedTopic(a,b)).toBe(false);
 });

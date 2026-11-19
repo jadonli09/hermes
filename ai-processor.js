@@ -289,9 +289,10 @@ LOCATION:
 - Return null only if no location mentioned
 
 DESCRIPTION:
-- One concise sentence summarizing the event
-- Include key details: what, when (if not in date/time), where (if not in location)
-- Maximum 100 words
+- One short sentence (about 20 words or fewer) saying what happens, for a schedule card
+- Start with the activity itself, e.g. "Pho eating contest; the first 10 sign-ups compete for a prize."
+- Do NOT repeat the club name, the date or weekday, the time, or the room: they are shown separately
+- Keep the specifics people come for: topic, speaker, prize, food, price, service hours, deadline
 
 CONFIDENCE:
 - 0.9-1.0: All information clearly visible and unambiguous

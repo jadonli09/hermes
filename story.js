@@ -110,14 +110,15 @@ async function main() {
 
   // Built lazily: the renderer measures each page and asks for it again at a
   // smaller scale if a day's captions ran long enough to overrun the card.
-  const builders = pages.map((pageEvents, i) => (scale) => buildPage({
+  const builders = pages.map((pageEvents, i) => (scale, { roomy = false } = {}) => buildPage({
     isoDate,
     events: pageEvents,
     page: i + 1,
     totalPages: pages.length,
     totalEvents: events.length,
     recurring: i === pages.length - 1 ? recurring : [],
-    scale
+    scale,
+    roomy
   }));
 
   emit('phase', { name: 'render' });

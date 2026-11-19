@@ -81,7 +81,9 @@ hook loaded, stop; a placeholder must never be delivered as content.
 Send exactly one message with send_message: to=[manifest.to], subject=manifest.subject,
 plain-text body containing the targetDate, and attachments=the claim's attachments
 array (send_message has no from/link field; the preflight identity is the sender). Include manifest.requiredBodyText verbatim when nonempty and
-say how many clubs Instagram blocked (coverage.blocked of coverage.requested) without claiming specific events are missing. requiredBodyText is empty on healthy nights; do not add a coverage warning then. Text body identifies
+include manifest.coverageLine verbatim as its own line (it says how many clubs had new posts,
+how many returned none, which Instagram blocked and any handle that no longer exists; the hook
+rejects a body without it). Do not claim specific events are missing. requiredBodyText is empty on healthy nights; do not add a coverage warning then. Text body identifies
 targetDate, with all image/png attachments
 in manifest order and exact filenames. Do not add other recipients or files.
 Do not send if any manifest check fails. Do not call the Apple Mail adapter.
@@ -188,3 +190,26 @@ MUN's two independently observed recent owned posts are also present. A provider
 reordered-grid/date-filter bug was reportedly fixed October 13; it is not established
 as the cause for this build/run:
 https://apify.com/apify/instagram-post-scraper/issues/not-retrieving-all-p-lI1kVEtkxTWygTQD6
+
+## Owner-approved resend of a corrected story (manual only)
+
+Scheduled turns never resend. When the parent explicitly asks for a corrected
+story to be sent again for a night that was already delivered (for example after
+a rendering fix), the delivered job.json stays untouched and a separate,
+numbered resend record is used instead:
+
+    /usr/local/bin/node story.js --date=<targetDate> --out=.hermes/nightly/<night>/resend-<n>-images
+    /usr/local/bin/node automation/resend.js claim --job <night> --dir .hermes/nightly/<night>/resend-<n>-images --reason "<parent's request>"
+
+claim refuses an undelivered night, a night past its 06:00 cutoff, and images
+that are not exactly story-<targetDate>-p1..pN.png at 1080x1920 under the night
+directory. It returns n, claimToken, to, subject ("... (corrected)"),
+coverageLine and placeholder attachments. Send with the same Gmail connector and
+hook as a nightly turn: to, subject, a body naming targetDate and containing
+coverageLine verbatim, and the placeholder attachments unchanged. The hook
+(automation/gmail-hook.js) swaps in the verified bytes and allows one send per
+resend claim. Then:
+
+    /usr/local/bin/node automation/resend.js acknowledge --job <night> --n <n> --claim <token> --message-id <id>
+    (get_message PLAIN_TEXT, then RAW, on that id)
+    /usr/local/bin/node automation/resend.js verify-received --job <night> --n <n> --claim <token>

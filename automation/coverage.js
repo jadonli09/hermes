@@ -63,6 +63,27 @@ export function sourceHealth(report) {
 export function blockedWarning({ blocked, requested }, lookbackDays) {
   return `Instagram blocked the scraper for ${blocked} of ${requested} clubs tonight, so their newest posts may be missing from these images. The next nightly run automatically re-checks at least the last ${lookbackDays} days.`;
 }
+/**
+ * One plain line for the email describing tonight's scrape. "Instagram blocked
+ * 8 of 93" alone reads as if the other 85 were checked; most nights only a
+ * minority of clubs have new posts and the rest return nothing, which is
+ * normal. A handle Instagram says does not exist is a config problem the
+ * owner can fix, so it is named.
+ * @param {Object} report - the observed (current-window) coverage report
+ * @returns {string} empty when there is no report
+ */
+export function coverageLine(report) {
+  const entries = Object.entries(report?.accounts || {});
+  if (!entries.length) return '';
+  const names = status => entries.filter(([,v]) => v.reasons?.includes(status) || v.status === status).map(([n]) => n).sort();
+  const blocked = names('blocked'), missing = names('missing-handle');
+  const withPosts = entries.filter(([n,v]) => v.posts > 0 && !blocked.includes(n)).length;
+  const none = entries.length - withPosts - blocked.length - missing.length;
+  const parts = [`Scrape: ${withPosts} of ${entries.length} clubs had new posts`, `${none} had none (normal on a quiet night)`];
+  if (blocked.length) parts.push(`Instagram blocked ${blocked.length} (${blocked.join(', ')})`);
+  if (missing.length) parts.push(`handle not found, update accounts.json: ${missing.join(', ')}`);
+  return parts.join('; ') + '.';
+}
 export function advanceAccounts(previous, report, {scope,since,scheduledAt}) {
   const state = previous?.scope===scope ? structuredClone(previous) : {version:1,scope,accounts:{},
     ...(previous ? {previousScopes:[...(previous.previousScopes || []),{scope:previous.scope,accounts:structuredClone(previous.accounts || {})}]} : {})};

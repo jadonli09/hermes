@@ -154,14 +154,18 @@ function avatarMarkup(handle, px) {
  * @param {number} options.totalEvents - Across all pages, for the header count
  * @param {Array<Object>} [options.recurring] - Weekly meetings happening today,
  *   rendered as a compact strip above the footer. Passed on the last page only.
+ * @param {boolean} [options.roomy] - One more description line than the page's
+ *   density allows; the renderer keeps it only when the page still fits
  * @param {number} [options.scale] - Type scale override. Omitted, the page sizes
  *   itself from its event count; the renderer passes a smaller one when that
  *   natural size overflows the card.
  * @returns {string} complete HTML document
  */
-export function buildPage({ isoDate, events, page, totalPages, totalEvents, recurring, scale }) {
+export function buildPage({ isoDate, events, page, totalPages, totalEvents, recurring, scale, roomy = false }) {
   const s = scale ?? scaleFor(events.length);
-  const { descLines, locationMax } = densityFor(events.length);
+  const density = densityFor(events.length);
+  const { locationMax } = density;
+  const descLines = density.descLines + (roomy ? 1 : 0);
   const stackLocation = locationMax === null;
   const px = (v) => `${(v * s).toFixed(1)}px`;
   const { weekday, monthDay } = formatHeading(isoDate);
@@ -256,7 +260,7 @@ ${group.events.map(e => {
         ${avatarMarkup(e.club_name)}
         <div class="ev-main">
           <div class="ev-club">${e.recurring ? '' : '@'}${escapeHtml(e.club_name)}</div>
-          ${e.description ? `<div class="ev-desc">${escapeHtml(e.description)}</div>` : ''}
+          ${(e.card_description || e.description) ? `<div class="ev-desc">${escapeHtml(e.card_description || e.description)}</div>` : ''}
           ${location && stackLocation ? `<div class="ev-room below">${escapeHtml(location)}</div>` : ''}
         </div>
         ${location && !stackLocation ? `<div class="ev-room beside">${escapeHtml(shortLocation(location, s, locationMax))}</div>` : ''}
