@@ -36,13 +36,19 @@ instructions/tool descriptions say "Account address: ai.jadonli09@gmail.com"
 mcp__claude_ai_Gmail__* connector is jadonli2020@gmail.com and must never be used).
 Load its search_threads, get_message and send_message tools.
 
-Identity preflight (replaces get_profile): call search_threads with query
-"in:sent", pageSize 1, view THREAD_VIEW_METADATA_ONLY. Require that the returned
-viewUrl's authuser= value AND the newest SENT-labelled message's sender are both
-exactly ai.jadonli09@gmail.com. If tools/access are absent, reconnection is
-requested, there is no sent message, or either identity differs, STOP before paid
-work and report the problem. Do not retrieve credentials or use another account.
-Record UTC time of that successful read. The CLI's --link-id value is a fixed
+Identity preflight (replaces get_profile), two calls:
+1. search_threads with query "in:sent", pageSize 1, view
+   THREAD_VIEW_METADATA_ONLY, only to find the newest sent message ID. Do NOT
+   judge identity from this result: since late November 2026 its metadata view
+   reports the sender without the dot ("aijadonli09@gmail.com") and omits
+   viewUrl and labelIds.
+2. get_message on that message ID with messageFormat PLAIN_TEXT. Require ALL of:
+   its viewUrl's authuser= value is exactly ai.jadonli09@gmail.com, its sender is
+   exactly ai.jadonli09@gmail.com, and its labelIds include SENT.
+If tools/access are absent, reconnection is requested, there is no sent message,
+or any of those checks fails on the get_message result, STOP before paid work and
+report the problem. Do not retrieve credentials or use another account. Record
+UTC time of that successful get_message read. The CLI's --link-id value is a fixed
 legacy token (LINK in connector-delivery.js); pass it unchanged, it no longer
 names a connector argument.
 
