@@ -2,7 +2,7 @@
   "_source": "MSJ Club Directory 2026-27.xlsx (87 clubs) is authoritative for which clubs are official this year. Every directory club has a matched Instagram handle below; msj.ce is MSJ Cybersecurity/Ethical Hacking (email msj.ce.club2025@gmail.com) and msj.csf is California Scholarship Federation. Handles verified against live profiles 2026-08-24; NAHS, Universal Performers, Aviation and Red Cross re-pointed and re-verified 2026-09-06.",
   "categories": {
     "clubs": {
-      "description": "Student clubs listed in MSJ Club Directory 2026-27.xlsx - one handle per directory club (87)",
+      "description": "Student clubs listed in MSJ Club Directory 2026-27.xlsx - one handle per directory club (87), plus msjstatistics (MSJ Statistics Club, not in the directory; added 2026-12-07 at the owner's request)",
       "enabled": true,
       "accounts": [
         "iknitmsjhs",
@@ -91,7 +91,8 @@
         "shss.missionsj",
         "tedxmsjhs",
         "universal.performers",
-        "msj_amnesty_international"
+        "msj_amnesty_international",
+        "msjstatistics"
       ]
     },
     "disbanded_2026_27": {
@@ -111,7 +112,7 @@
       ]
     },
     "asb": {
-      "description": "ASB, clubs-commission, and class accounts",
+      "description": "ASB, clubs-commission, class, and Link Crew accounts",
       "enabled": true,
       "accounts": [
         "msjclubs",
@@ -119,7 +120,8 @@
         "msj2027",
         "msjhs2028",
         "msjhs2029",
-        "msjhs_2030"
+        "msjhs_2030",
+        "msjlinkcrew"
       ]
     },
     "sports": {

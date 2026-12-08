@@ -445,19 +445,7 @@ Quick Reference:
     
     // Parse JSON response
     // Claude may include markdown code blocks, so we'll try to extract JSON
-    let jsonText = responseText.trim();
-    
-    // Remove markdown code blocks if present
-    if (jsonText.startsWith('```')) {
-      // Extract content between ```json and ```
-      const jsonMatch = jsonText.match(/```(?:json)?\n?(.*?)```/s);
-      if (jsonMatch) {
-        jsonText = jsonMatch[1].trim();
-      }
-    }
-    
-    // Parse the JSON
-    const rawData = JSON.parse(jsonText);
+    const rawData = parseModelJson(responseText);
 
     // Validate with Zod schema
     const extractedData = validateClaudeResponse(rawData);
@@ -642,13 +630,7 @@ Return ONLY valid JSON. No markdown, no explanation.`;
     }
 
     // Parse response
-    let jsonText = message.content[0].text.trim();
-    if (jsonText.startsWith('```')) {
-      const jsonMatch = jsonText.match(/```(?:json)?\n?(.*?)```/s);
-      if (jsonMatch) jsonText = jsonMatch[1].trim();
-    }
-
-    const rawData = JSON.parse(jsonText);
+    const rawData = parseModelJson(message.content[0].text);
     const validatedData = validateMultiDayResponse(rawData);
 
     if (!validatedData.events || validatedData.events.length === 0) {
@@ -688,15 +670,38 @@ Return ONLY valid JSON. No markdown, no explanation.`;
 
   } catch (error) {
     console.error(`  Error in multi-day extraction: ${error.message}`);
-    return createFallbackEvent(post, `Multi-day event (error: ${error.message})`, true);
+    // transient: a thrown error (bad JSON, API failure) is worth retrying, so the
+    // extraction cache must not pin this placeholder row.
+    return createFallbackEvent(post, `Multi-day event (error: ${error.message})`, true, true);
   }
 }
 
 /**
  * Creates a fallback single event when multi-day extraction fails
  */
-function createFallbackEvent(post, description, needsReview = false) {
+/**
+ * Parses the JSON object in a model reply. Models sometimes lead with prose
+ * ("Looking at the post...") or wrap the JSON in a code fence mid-reply, so
+ * take a fenced block anywhere, else the outermost {...} span.
+ * @param {string} text
+ * @returns {Object}
+ */
+export function parseModelJson(text) {
+  const raw = String(text ?? '').trim();
+  try { return JSON.parse(raw); } catch { /* fall through */ }
+  const fenced = [...raw.matchAll(/```(?:json)?\s*\n?([\s\S]*?)```/g)].map(m => m[1].trim());
+  for (const block of fenced) {
+    try { return JSON.parse(block); } catch { /* try next */ }
+  }
+  const start = raw.indexOf('{');
+  const end = raw.lastIndexOf('}');
+  if (start !== -1 && end > start) return JSON.parse(raw.slice(start, end + 1));
+  return JSON.parse(raw); // rethrows the original parse error
+}
+
+function createFallbackEvent(post, description, needsReview = false, transient = false) {
   return [{
+    ...(transient ? { transient: true } : {}),
     club_name: post.accountName || null,
     event_date: null,
     event_time: null,

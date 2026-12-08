@@ -12,6 +12,6 @@ export async function cachedExtraction(post, extract, { directory = path.resolve
   if (cached) return { result: cached.result, cached: true };
   const result = await extract();
   const rows = Array.isArray(result) ? result : [result];
-  if (rows.length && rows.every(row => row && !row.error)) writeState(file, { result });
+  if (rows.length && rows.every(row => row && !row.error && !row.transient)) writeState(file, { result });
   return { result, cached: false };
 }

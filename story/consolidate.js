@@ -11,6 +11,12 @@ export function samePresentationEvent(a,b) {
   if (!clubKey(a.club_name) || clubKey(a.club_name) !== clubKey(b.club_name)) return false;
   if (!a.event_date || normalizeDate(a.event_date) !== normalizeDate(b.event_date)) return false;
   if (!compatible(a.event_time,b.event_time) || !compatible(a.location,b.location)) return false;
+  // Word-for-word the same description and type from one club on one day is one
+  // event posted more than once (ASB reposts each spirit day), room or not.
+  // Needs a distinctive multi-word title so "Club meeting" never qualifies.
+  const da = words(a.description);
+  if (da.length >= 3 && da.some(w=>!generic.has(w)) && norm(a.description) === norm(b.description) &&
+      norm(a.event_type) === norm(b.event_type)) return true;
   // A shared explicit room is required: unknown locations are not evidence.
   if (!norm(a.location) || !norm(b.location)) return false;
   const types = [norm(a.event_type),norm(b.event_type)].filter(x=>x && x !== 'event' && x !== 'other');

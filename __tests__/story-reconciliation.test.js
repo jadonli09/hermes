@@ -160,3 +160,11 @@ test('the club name and date are not a shared topic',()=>{
  const b={...impressionsAgain,description:'MSJ Psychology Club bake sale on November 19th'};
  expect(sharedTopic(a,b)).toBe(false);
 });
+test('one club reposting a word-for-word event merges even without a room',()=>{
+ const spirit={club_name:'msjwarriors',event_date:'12/08/2026',event_time:'',location:'',event_type:'Spirit Day',description:'Tropical Winter Day - leis, winter vacation tourist',post_url:'https://www.instagram.com/p/S1/'};
+ const out=consolidateEvents([spirit,{...spirit,post_url:'https://www.instagram.com/p/S2/'},{...spirit,post_url:'https://www.instagram.com/p/S3/'}]);
+ expect(out).toHaveLength(1);expect(out[0].source_urls).toHaveLength(3);
+ expect(samePresentationEvent(spirit,{...spirit,event_type:'Activity'})).toBe(false);
+ expect(samePresentationEvent(spirit,{...spirit,club_name:'msjclubs'})).toBe(false);
+ expect(samePresentationEvent({...spirit,description:'Club meeting'},{...spirit,description:'Club meeting'})).toBe(false);
+});
